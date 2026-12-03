@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-The **Real-Time Cryptocurrency Price Tracker** is a Python script that retrieves real-time cryptocurrency prices, 24-hour percentage price changes, and historical price charts using CoinGecko's public API. Refer to [CoinGecko API](https://docs.coingecko.com/v3.0.1/reference/introduction) and [CoinGecko Coins List](https://api.coingecko.com/api/v3/coins/list) to look up valid coin IDs.
+The **Real-Time Cryptocurrency Price Tracker** is a Python script that retrieves real-time cryptocurrency prices, 24-hour percentage price changes, and historical price charts using CoinGecko's public API.
 
 ## Features
 
