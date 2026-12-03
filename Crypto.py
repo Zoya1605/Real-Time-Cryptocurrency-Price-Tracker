@@ -2,23 +2,26 @@ import datetime
 import matplotlib.pyplot as plt
 import requests
 
-# Base URL for CoinGecko's public v3 API (no key required for basic testing)
 COINGECKO_API_URL = "https://api.coingecko.com/api/v3"
 
+CURRENCY_SYMBOLS = {
+    "inr": "₹",
+    "usd": "$",
+}
 
-def get_crypto_price(crypto_id: str) -> tuple[float, float]:
-    """Fetch current USD price and 24-hour percentage change for a CoinGecko coin ID."""
+
+def get_crypto_price(crypto_id: str, currency: str = "inr") -> tuple[float, float]:
+    """Fetch current price and 24-hour percentage change in the chosen currency (e.g., 'inr' or 'usd')."""
     response = requests.get(
         f"{COINGECKO_API_URL}/simple/price",
         params={
             "ids": crypto_id,
-            "vs_currencies": "usd",
+            "vs_currencies": currency,
             "include_24hr_change": "true",
         },
         timeout=10,
     )
 
-    # Raise an error for HTTP issues (such as 429 rate limits or server errors)
     if response.status_code != 200:
         raise RuntimeError(f"Failed to fetch price data: {response.status_code} - {response.reason}")
 
@@ -26,17 +29,18 @@ def get_crypto_price(crypto_id: str) -> tuple[float, float]:
     if crypto_id not in data:
         raise ValueError(f"Coin ID '{crypto_id}' not found. Use CoinGecko IDs like 'bitcoin' or 'ethereum'.")
 
-    price = data[crypto_id]["usd"]
-    change_percentage = data[crypto_id]["usd_24h_change"]
+    coin_data = data[crypto_id]
+    price = coin_data[currency]
+    change_percentage = coin_data[f"{currency}_24h_change"]
     return price, change_percentage
 
 
-def get_historical_data(crypto_id: str, days: int) -> list[list]:
-    """Fetch historical [timestamp_ms, price_usd] pairs over the given number of days."""
+def get_historical_data(crypto_id: str, days: int, currency: str = "inr") -> list[list]:
+    """Fetch historical [timestamp_ms, price] pairs in the chosen currency over the given days."""
     response = requests.get(
         f"{COINGECKO_API_URL}/coins/{crypto_id}/market_chart",
         params={
-            "vs_currency": "usd",
+            "vs_currency": currency,
             "days": days,
         },
         timeout=10,
@@ -53,35 +57,41 @@ def get_historical_data(crypto_id: str, days: int) -> list[list]:
     return prices
 
 
-def plot_historical_data(historical_data: list[list], crypto_id: str, days: int) -> str:
-    """Plot historical prices and save to a PNG file so it can be viewed in Codespaces."""
-    # Convert millisecond Unix timestamps into datetime objects for the x-axis
+def plot_historical_data(historical_data: list[list], crypto_id: str, days: int, currency: str = "inr") -> str:
+    """Plot historical prices in the selected currency and save to a PNG file."""
     dates = [datetime.datetime.fromtimestamp(point[0] / 1000) for point in historical_data]
     prices = [point[1] for point in historical_data]
+    symbol = CURRENCY_SYMBOLS.get(currency, f"{currency.upper()} ")
 
     plt.figure(figsize=(10, 6))
     plt.plot(dates, prices, marker="o", markersize=3, linestyle="-", color="b")
-    plt.title(f"{crypto_id.capitalize()} Price (Last {days} Day(s))")
+    plt.title(f"{crypto_id.capitalize()} Price in {currency.upper()} (Last {days} Day(s))")
     plt.xlabel("Date")
-    plt.ylabel("Price (USD)")
+    plt.ylabel(f"Price ({currency.upper()})")
     plt.xticks(rotation=45)
     plt.grid(True)
     plt.tight_layout()
 
-    # Save chart to disk; click the file in VS Code / Codespaces explorer to view it
-    filename = f"{crypto_id}_{days}d_chart.png"
+    filename = f"{crypto_id}_{days}d_{currency}_chart.png"
     plt.savefig(filename)
     plt.close()
     return filename
 
 
 def main() -> None:
-    """Prompt the user for a coin and timeframe, print stats, and generate a price chart."""
+    """Prompt the user for a coin, currency (defaulting to INR), and timeframe."""
     crypto_id = input("Enter CoinGecko coin ID (e.g., bitcoin, ethereum, solana): ").strip().lower()
+    currency = input("Enter currency ('inr' or 'usd', press Enter for 'inr'): ").strip().lower() or "inr"
+
+    if currency not in {"inr", "usd"}:
+        print("Unsupported choice for this prompt; defaulting to 'inr'.")
+        currency = "inr"
+
+    symbol = CURRENCY_SYMBOLS.get(currency, f"{currency.upper()} ")
 
     try:
-        price, change = get_crypto_price(crypto_id)
-        print(f"\nCurrent price of {crypto_id}: ${price:,.2f}")
+        price, change = get_crypto_price(crypto_id, currency)
+        print(f"\nCurrent price of {crypto_id}: {symbol}{price:,.2f}")
         print(f"24-hour change: {change:+.2f}%")
     except ValueError as e:
         print(f"Error: {e}")
@@ -90,7 +100,6 @@ def main() -> None:
         print(f"Error fetching price data: {e}")
         return
 
-    # Loop until the user enters a positive integer for days
     while True:
         try:
             days = int(input("\nEnter number of days for historical chart (e.g., 1, 7, 30): "))
@@ -101,8 +110,8 @@ def main() -> None:
             print(f"Invalid input: {e}. Enter a positive whole number.")
 
     try:
-        historical_data = get_historical_data(crypto_id, days)
-        saved_file = plot_historical_data(historical_data, crypto_id, days)
+        historical_data = get_historical_data(crypto_id, days, currency)
+        saved_file = plot_historical_data(historical_data, crypto_id, days, currency)
         print(f"Chart saved to '{saved_file}' — open it from the file explorer to view.")
     except ValueError as e:
         print(f"Error: {e}")
